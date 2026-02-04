@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>실시간 카메라 검사</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #fff;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            padding: 20px 0;
+        }
+
+        header h1 {
+            font-size: 2em;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, #00d4ff, #7c3aed);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .nav-links {
+            margin-top: 10px;
+        }
+
+        .nav-links a {
+            color: #8892b0;
+            text-decoration: none;
+            margin: 0 15px;
+        }
+
+        .nav-links a:hover {
+            color: #00d4ff;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .video-section, .result-section {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .section-title {
+            font-size: 1.2em;
+            margin-bottom: 15px;
+            color: #00d4ff;
+        }
+
+        .video-container {
+            position: relative;
+            width: 100%;
+            background: #000;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        #webcam, #resultCanvas {
+            width: 100%;
+            display: block;
+            border-radius: 10px;
+        }
+
+        #resultCanvas {
+            display: none;
+        }
+
+        .controls {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            background: linear-gradient(90deg, #00d4ff, #7c3aed);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            font-size: 1em;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0, 212, 255, 0.3);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-stop {
+            background: linear-gradient(90deg, #ff1744, #ff8a80);
+        }
+
+        .status-box {
+            margin-top: 15px;
+            padding: 15px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .status-ok {
+            border-left: 4px solid #69f0ae;
+        }
+
+        .status-defect {
+            border-left: 4px solid #ff8a80;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .stat-item {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #00d4ff;
+        }
+
+        .stat-label {
+            font-size: 0.85em;
+            color: #8892b0;
+            margin-top: 5px;
+        }
+
+        .detection-list {
+            list-style: none;
+            margin-top: 15px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .detection-item {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 10px 15px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .defect-name {
+            color: #ff8a80;
+            font-weight: bold;
+        }
+
+        .confidence {
+            color: #00d4ff;
+        }
+
+        .camera-select {
+            width: 100%;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            margin-bottom: 15px;
+        }
+
+        .camera-select option {
+            background: #1a1a2e;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+
+            .stats {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>실시간 카메라 검사</h1>
+            <div class="nav-links">
+                <a href="/">이미지 검사</a>
+                <a href="/camera">실시간 카메라</a>
+            </div>
+        </header>
+
+        <div class="main-content">
+            <div class="video-section">
+                <h2 class="section-title">카메라</h2>
+
+                <select id="cameraSelect" class="camera-select">
+                    <option value="">카메라를 선택하세요</option>
+                </select>
+
+                <div class="video-container">
+                    <video id="webcam" autoplay playsinline></video>
+                    <canvas id="resultCanvas"></canvas>
+                </div>
+
+                <div class="controls">
+                    <button class="btn" id="startBtn">검사 시작</button>
+                    <button class="btn btn-stop" id="stopBtn" disabled>검사 중지</button>
+                </div>
+            </div>
+
+            <div class="result-section">
+                <h2 class="section-title">검사 결과</h2>
+
+                <div class="status-box status-ok" id="statusBox">
+                    <span id="statusText">대기 중...</span>
+                </div>
+
+                <div class="stats">
+                    <div class="stat-item">
+                        <div class="stat-value" id="totalCount">0</div>
+                        <div class="stat-label">총 검사</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="defectCount">0</div>
+                        <div class="stat-label">불량</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="fpsCount">0</div>
+                        <div class="stat-label">FPS</div>
+                    </div>
+                </div>
+
+                <ul class="detection-list" id="detectionList">
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const webcam = document.getElementById('webcam');
+        const resultCanvas = document.getElementById('resultCanvas');
+        const ctx = resultCanvas.getContext('2d');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const cameraSelect = document.getElementById('cameraSelect');
+        const statusBox = document.getElementById('statusBox');
+        const statusText = document.getElementById('statusText');
+        const totalCount = document.getElementById('totalCount');
+        const defectCount = document.getElementById('defectCount');
+        const fpsCount = document.getElementById('fpsCount');
+        const detectionList = document.getElementById('detectionList');
+
+        let isRunning = false;
+        let stream = null;
+        let stats = { total: 0, defects: 0 };
+        let lastTime = performance.now();
+        let frameCount = 0;
+
+        // 카메라 목록 가져오기
+        async function getCameras() {
+            try {
+                // 먼저 권한 요청
+                await navigator.mediaDevices.getUserMedia({ video: true });
+
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const cameras = devices.filter(device => device.kind === 'videoinput');
+
+                cameraSelect.innerHTML = '<option value="">카메라를 선택하세요</option>';
+                cameras.forEach((camera, index) => {
+                    const option = document.createElement('option');
+                    option.value = camera.deviceId;
+                    option.text = camera.label || `카메라 ${index + 1}`;
+                    cameraSelect.appendChild(option);
+                });
+
+                if (cameras.length > 0) {
+                    cameraSelect.value = cameras[0].deviceId;
+                    startCamera(cameras[0].deviceId);
+                }
+            } catch (err) {
+                console.error('카메라 접근 오류:', err);
+                statusText.textContent = '카메라 접근 권한이 필요합니다';
+            }
+        }
+
+        // 카메라 시작
+        async function startCamera(deviceId) {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+
+            try {
+                const constraints = {
+                    video: {
+                        deviceId: deviceId ? { exact: deviceId } : undefined,
+                        width: { ideal: 640 },
+                        height: { ideal: 480 }
+                    }
+                };
+
+                stream = await navigator.mediaDevices.getUserMedia(constraints);
+                webcam.srcObject = stream;
+
+                webcam.onloadedmetadata = () => {
+                    resultCanvas.width = webcam.videoWidth;
+                    resultCanvas.height = webcam.videoHeight;
+                };
+            } catch (err) {
+                console.error('카메라 시작 오류:', err);
+                statusText.textContent = '카메라를 시작할 수 없습니다';
+            }
+        }
+
+        // 카메라 변경
+        cameraSelect.addEventListener('change', (e) => {
+            if (e.target.value) {
+                startCamera(e.target.value);
+            }
+        });
+
+        // 프레임 캡처 및 전송
+        async function captureAndDetect() {
+            if (!isRunning) return;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = webcam.videoWidth;
+            canvas.height = webcam.videoHeight;
+            const tempCtx = canvas.getContext('2d');
+            tempCtx.drawImage(webcam, 0, 0);
+
+            try {
+                const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.8));
+                const formData = new FormData();
+                formData.append('image', blob, 'frame.jpg');
+
+                const response = await fetch('/detect_frame', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    // 결과 표시
+                    drawResults(data);
+                    updateStats(data);
+                }
+            } catch (err) {
+                console.error('검출 오류:', err);
+            }
+
+            // FPS 계산
+            frameCount++;
+            const now = performance.now();
+            if (now - lastTime >= 1000) {
+                fpsCount.textContent = frameCount;
+                frameCount = 0;
+                lastTime = now;
+            }
+
+            // 다음 프레임
+            if (isRunning) {
+                requestAnimationFrame(captureAndDetect);
+            }
+        }
+
+        // 결과 그리기
+        function drawResults(data) {
+            ctx.drawImage(webcam, 0, 0);
+
+            if (data.boxes) {
+                data.boxes.forEach(box => {
+                    const [x1, y1, x2, y2] = box.coords;
+
+                    // 박스 그리기
+                    ctx.strokeStyle = '#ff0000';
+                    ctx.lineWidth = 3;
+                    ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+
+                    // 라벨 배경
+                    const label = `${box.class} ${box.confidence}%`;
+                    ctx.font = '16px Arial';
+                    const textWidth = ctx.measureText(label).width;
+                    ctx.fillStyle = '#ff0000';
+                    ctx.fillRect(x1, y1 - 25, textWidth + 10, 25);
+
+                    // 라벨 텍스트
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillText(label, x1 + 5, y1 - 7);
+                });
+            }
+
+            // 캔버스 표시
+            webcam.style.display = 'none';
+            resultCanvas.style.display = 'block';
+        }
+
+        // 통계 업데이트
+        function updateStats(data) {
+            stats.total++;
+            totalCount.textContent = stats.total;
+
+            if (data.is_defective) {
+                stats.defects++;
+                defectCount.textContent = stats.defects;
+                statusBox.className = 'status-box status-defect';
+                statusText.textContent = '불량 감지됨!';
+
+                // 검출 목록 업데이트
+                if (data.detections && data.detections.length > 0) {
+                    detectionList.innerHTML = '';
+                    data.detections.forEach((det, idx) => {
+                        const li = document.createElement('li');
+                        li.className = 'detection-item';
+                        li.innerHTML = `
+                            <span class="defect-name">#${idx + 1} ${det.class}</span>
+                            <span class="confidence">${det.confidence}%</span>
+                        `;
+                        detectionList.appendChild(li);
+                    });
+                }
+            } else {
+                statusBox.className = 'status-box status-ok';
+                statusText.textContent = '양품';
+                detectionList.innerHTML = '';
+            }
+        }
+
+        // 검사 시작
+        startBtn.addEventListener('click', () => {
+            isRunning = true;
+            startBtn.disabled = true;
+            stopBtn.disabled = false;
+            stats = { total: 0, defects: 0 };
+            totalCount.textContent = '0';
+            defectCount.textContent = '0';
+            captureAndDetect();
+        });
+
+        // 검사 중지
+        stopBtn.addEventListener('click', () => {
+            isRunning = false;
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            webcam.style.display = 'block';
+            resultCanvas.style.display = 'none';
+            statusText.textContent = '대기 중...';
+            statusBox.className = 'status-box status-ok';
+        });
+
+        // 초기화
+        getCameras();
+    </script>
+</body>
+</html>
