@@ -1,0 +1,6 @@
+names:
+  0: needle
+  1: thread
+path: C:\Users\User\Desktop\testproject\runs\combined_train\20260205_154442\dataset
+train: train/images
+val: val/images

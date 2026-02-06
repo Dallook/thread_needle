@@ -1,0 +1,7 @@
+{
+  "camera_source": "rtsp://192.168.50.172:554/stream0?username=admin&password=123456",
+  "confidence_threshold": 0.2,
+  "model_path": "best_final.pt",
+  "alert_sound_enabled": true,
+  "alert_sound_path": "assets/sounds/alert.wav"
+}

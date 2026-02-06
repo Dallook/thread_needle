@@ -1,0 +1,35 @@
+# Semi-Supervised Training Configuration
+# 이 파일을 수정하여 학습 설정을 변경하세요.
+
+# 모델 설정
+base_model: "best.pt"                    # 기본 모델 (fine-tuning 시작점)
+
+# 데이터 경로
+labeled_images: "data/labeled/images"    # 라벨링된 이미지 폴더
+labeled_labels: "data/labeled/labels"    # 라벨 파일 폴더 (YOLO 형식)
+unlabeled_images: "data/unlabeled"       # 라벨 없는 이미지 폴더
+output_dir: "runs/semi_supervised"       # 출력 디렉토리
+
+# 클래스 이름
+class_names:
+  - "thread"
+  - "needle"
+
+# 학습 모드: 'single' 또는 'self-training'
+# - single: 한 번만 pseudo-label 생성 후 학습
+# - self-training: 여러 번 반복 (점진적 개선)
+mode: "single"
+
+# Self-training 설정 (mode: self-training 일 때만 사용)
+iterations: 3                            # 반복 횟수
+
+# Pseudo-labeling 설정
+confidence: 0.7                          # confidence threshold (0.5~0.9)
+                                         # 높을수록 정확하지만 적은 데이터
+                                         # 낮을수록 많은 데이터지만 노이즈 증가
+
+# 학습 하이퍼파라미터
+epochs: 30                               # 학습 에포크 수
+batch_size: 16                           # 배치 크기 (GPU 메모리에 따라 조정)
+image_size: 640                          # 입력 이미지 크기
+learning_rate: 0.001                     # 학습률 (fine-tuning은 낮게)
